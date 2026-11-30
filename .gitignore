@@ -10,3 +10,5 @@ node_modules/
 # OS / 에디터
 .DS_Store
 .vscode/
+# Prisma Client (npm run generate로 다시 생성)
+generated/

@@ -1,0 +1,61 @@
+// db pull로 생성 후 보정한 스키마 (테이블 구조의 기준은 sql/01_panda_market_ddl.sql)
+// - 모델명 : PascalCase + @@map("테이블명"), 필드명 : camelCase + @map("컬럼명")
+// - 관계 필드명(product, article, comments)은 pull 결과에서 직접 변경
+// - updatedAt : @updatedAt으로 수정할 때마다 Prisma가 자동 입력
+// - CHECK 제약(가격 0 이상, 댓글 부모 1개)은 Prisma가 표현하지 못해 DDL에만 있음
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// 상품 (CHECK : price >= 0)
+model Product {
+  id          Int      @id @default(autoincrement())
+  name        String   @db.VarChar(10)
+  description String   @db.VarChar(100)
+  price       Int
+  tags        String[] @default([]) @db.VarChar(5)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comments Comment[]
+
+  @@index([createdAt, id])
+  @@map("products")
+}
+
+/// 게시글
+model Article {
+  id        Int      @id @default(autoincrement())
+  title     String   @db.VarChar(200)
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  comments Comment[]
+
+  @@index([createdAt, id])
+  @@map("articles")
+}
+
+/// 댓글 (CHECK : productId, articleId 중 하나만 값이 있음)
+model Comment {
+  id        Int      @id @default(autoincrement())
+  content   String
+  productId Int?     @map("product_id")
+  articleId Int?     @map("article_id")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  article Article? @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([productId, id])
+  @@index([articleId, id])
+  @@map("comments")
+}
