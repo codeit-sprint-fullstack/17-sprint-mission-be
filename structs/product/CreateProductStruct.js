@@ -1,19 +1,17 @@
-const {
+import{
   object,
   string,
-  number,
+  integer,
   array,
   size,
   min,
-  optional,
-} = require("superstruct");
+} from "superstruct";
 
 const CreateProductStruct = object({
   name: size(string(), 1, 10),
   description: size(string(), 10, 100),
-  price: min(number(), 0),
+  price: min(integer(), 0),
   tags: array(size(string(), 1, 5)),
-  images: optional(array(string())),
 });
 
-module.exports = CreateProductStruct;
+export default CreateProductStruct;

@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model article {
+  id             Int              @id @default(autoincrement())
+  title          String           @db.VarChar(200)
+  content        String
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  articleComment articleComment[]
+
+  @@index([createdAt])
+}
+
+model articleComment {
+  id        Int      @id @default(autoincrement())
+  articleId Int      @map("article_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  article   article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
+
+  @@index([articleId, id])
+  @@map("article_comment")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product {
+  id             Int              @id @default(autoincrement())
+  name           String           @db.VarChar(10)
+  price          Int
+  description    String
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt      DateTime         @default(now()) @map("updated_at") @db.Timestamptz(3)
+  productComment productComment[]
+  productToTag   productToTag[]
+
+  @@index([createdAt])
+}
+
+model productComment {
+  id        Int      @id @default(autoincrement())
+  productId Int      @map("product_id")
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+  product   product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, id])
+  @@map("product_comment")
+}
+
+model productToTag {
+  productId Int     @map("product_id")
+  tagId     Int     @map("tag_id")
+  product   product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  tag       tag     @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([productId, tagId])
+  @@index([tagId])
+  @@map("product_to_tag")
+}
+
+model tag {
+  id           Int            @id @default(autoincrement())
+  name         String         @unique @db.VarChar(5)
+  createdAt    DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  productToTag productToTag[]
+}

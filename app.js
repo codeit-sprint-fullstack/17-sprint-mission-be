@@ -1,13 +1,20 @@
-require("dotenv").config();
-const express = require("express");
-const dbConnect = require("./config/dbConnect");
-const NotFoundProduct = require("./exceptions/NotFoundProduct.js");
-const errorHandler = require("./middlewares/errerHandler.js");
-const cors = require("cors");
+import "dotenv/config";
+import express from "express";
+import NotFoundException from "./exceptions/NotFoundException.js";
+import errorHandler from "./middlewares/errerHandler.js";
+import cors from "cors";
+import prisma from "./config/prisma.js";
+import productRouter from "./routes/productRoutes.js";
+import articleRouter from "./routes/articleRoutes.js";
+import articleCommentRouter from "./routes/articleCommentRoutes.js";
+import productCommentRouter from "./routes/productCommentRoutes.js";
 
 const app = express();
-const port = 3000;
+const port = 4000;
 
+// 개발 환경에서는 모든 출처를 허용하는 것이 편하다고 강사님께 이야기 들었고,
+// 배포 전 화이트리스트를 적용하여 허용할 출처를 제한할 것을 멘토님께 리뷰 받았음
+// 추후에 이 부분 다시 확인하여 배포 전에는 화이트리스트 작성할 것
 app.use(cors());
 
 app.get("/", (req, res) => {
@@ -20,16 +27,17 @@ app.use(express.json());
 
 async function startServer() {
   // DB를 연결 한 이후에 요청을 받기 시작하기 위해 await 사용
-  await dbConnect();
+  await prisma.$connect();
 
-  app.use("/items", require("./routes/productRoutes"));
+  app.use("/items", productRouter);
+  app.use("/articles", articleRouter);
+  app.use("/article_comments", articleCommentRouter);
+  app.use("/product_comments", productCommentRouter);
 
-  // 등록되지 않은 경로로 요청이 들어올 경우
   app.use((req, res) => {
-    throw new NotFoundProduct("요청한 경로가 없습니다.");
+    throw new NotFoundException("요청한 경로가 없습니다.");
   });
 
-  // 그 외 에러 처리: 반드시 라우터 뒤에 등록
   app.use(errorHandler);
 
   app.listen(port, (err) => {
