@@ -25,3 +25,14 @@ model Product {
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_products_created_at_id")
   @@map("products")
 }
+
+model Article {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title     String
+  content   String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_articles_created_at_id")
+  @@map("articles")
+}
