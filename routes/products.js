@@ -9,6 +9,7 @@ import {
   PatchProduct,
   OffsetListQuery,
 } from "../lib/structs.js";
+import { createParentCommentRouter } from "./comments.js";
 
 export const productsRouter = express.Router();
 
@@ -92,9 +93,19 @@ productsRouter.patch("/:id", async (req, res) => {
   return res.status(200).json(product);
 });
 
-//상품 삭제
+//상품 삭제 (댓글은 DB에서 함께 삭제됨: ON DELETE CASCADE)
 productsRouter.delete("/:id", async (req, res) => {
   const id = parseId(req.params.id, "상품");
   await prisma.product.delete({ where: { id } });
   return res.status(204).send();
 });
+
+//중고마켓 댓글 등록/목록 조회
+productsRouter.use(
+  "/:parentId/comments",
+  createParentCommentRouter({
+    parentModel: "product",
+    foreignKey: "productId",
+    label: "상품",
+  }),
+);

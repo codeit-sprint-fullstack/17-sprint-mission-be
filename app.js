@@ -4,6 +4,7 @@ import cors from "cors";
 import { prisma } from "./lib/prisma.js";
 import { productsRouter } from "./routes/products.js";
 import { articlesRouter } from "./routes/articles.js";
+import { commentsRouter } from "./routes/comments.js";
 import { errorHandler, notFoundHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
@@ -26,6 +27,8 @@ app.get("/health", (req, res) => {
 app.use("/api/products", productsRouter);
 //자유게시판
 app.use("/api/articles", articlesRouter);
+//댓글 수정/삭제
+app.use("/api/comments", commentsRouter);
 
 //없는 경로 + 에러 처리
 app.use(notFoundHandler);

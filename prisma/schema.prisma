@@ -14,25 +14,43 @@ datasource db {
 }
 
 model Product {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   name        String
   description String
   price       Int
-  tags        String[] @default([])
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  tags        String[]  @default([])
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  comments    Comment[]
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_products_created_at_id")
   @@map("products")
 }
 
 model Article {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   title     String
   content   String
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  comments  Comment[]
 
   @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_articles_created_at_id")
   @@map("articles")
+}
+
+/// 상품 또는 게시글 중 정확히 하나에 속함 (DB CHECK 제약: comments_target_check)
+model Comment {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  content   String
+  productId String?  @map("product_id") @db.Uuid
+  articleId String?  @map("article_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  article   Article? @relation(fields: [articleId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([productId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_comments_product_id_created_at_id")
+  @@index([articleId, createdAt(sort: Desc), id(sort: Desc)], map: "idx_comments_article_id_created_at_id")
+  @@map("comments")
 }

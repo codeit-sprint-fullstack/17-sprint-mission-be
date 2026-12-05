@@ -9,6 +9,7 @@ import {
   PatchArticle,
   OffsetListQuery,
 } from "../lib/structs.js";
+import { createParentCommentRouter } from "./comments.js";
 
 export const articlesRouter = express.Router();
 
@@ -89,9 +90,19 @@ articlesRouter.patch("/:id", async (req, res) => {
   return res.status(200).json(article);
 });
 
-//게시글 삭제
+//게시글 삭제 (댓글은 DB에서 함께 삭제됨: ON DELETE CASCADE)
 articlesRouter.delete("/:id", async (req, res) => {
   const id = parseId(req.params.id, "게시글");
   await prisma.article.delete({ where: { id } });
   return res.status(204).send();
 });
+
+//자유게시판 댓글 등록/목록 조회
+articlesRouter.use(
+  "/:parentId/comments",
+  createParentCommentRouter({
+    parentModel: "article",
+    foreignKey: "articleId",
+    label: "게시글",
+  }),
+);

@@ -4,6 +4,7 @@ import { HttpError } from "../lib/errors.js";
 const MODEL_LABELS = {
   Product: "상품",
   Article: "게시글",
+  Comment: "댓글",
 };
 
 //존재하지 않는 경로
