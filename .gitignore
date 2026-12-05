@@ -11,3 +11,5 @@ node_modules/
 
 # macOS
 .DS_Store
+# Prisma 생성 클라이언트
+generated/
