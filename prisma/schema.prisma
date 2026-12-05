@@ -1,0 +1,27 @@
+// DB 스키마는 db/ddl.sql로 관리합니다. (prisma migrate 사용 안 함)
+// 이 파일은 ddl.sql과 동일하게 유지하고 `prisma generate`로 클라이언트만 생성합니다.
+// 확인: `npx prisma db pull --print` 결과와 비교
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "ts"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Product {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  description String
+  price       Int
+  tags        String[] @default([])
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)], map: "idx_products_created_at_id")
+  @@map("products")
+}

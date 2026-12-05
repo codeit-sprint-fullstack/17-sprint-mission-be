@@ -1,9 +1,7 @@
 import express from "express";
 import "dotenv/config";
-import { dbConnect } from "./config/dbConnect.js";
-import Product from "./models/Product.js";
-import mongoose from "mongoose";
 import cors from "cors";
+import { prisma } from "./lib/prisma.js";
 
 const app = express();
 const frontendOrigin = process.env.FRONTEND_ORIGIN;
@@ -15,6 +13,21 @@ app.use(
   }),
 );
 app.use(express.json());
+
+//UUID 형식 검사
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (id) => UUID_REGEX.test(id);
+
+//응답에 포함할 상품 필드
+const productSelect = {
+  id: true,
+  name: true,
+  description: true,
+  price: true,
+  tags: true,
+  createdAt: true,
+};
 
 //테스트용 health API
 app.get("/health", (req, res) => {
@@ -31,8 +44,7 @@ app.post("/api/products", async (req, res) => {
     !name.trim() ||
     typeof description !== "string" ||
     !description.trim() ||
-    typeof price !== "number" ||
-    !Number.isFinite(price) ||
+    !Number.isInteger(price) ||
     price < 0 ||
     !Array.isArray(tags) ||
     !tags.every((tag) => typeof tag === "string")
@@ -43,12 +55,15 @@ app.post("/api/products", async (req, res) => {
   }
 
   try {
-    //MongoDB에 상품 저장
-    const product = await Product.create({
-      name,
-      description,
-      price,
-      tags,
+    //PostgreSQL에 상품 저장
+    const product = await prisma.product.create({
+      data: {
+        name: name.trim(),
+        description: description.trim(),
+        price,
+        tags,
+      },
+      select: productSelect,
     });
     return res.status(201).json(product);
   } catch (error) {
@@ -63,31 +78,25 @@ app.post("/api/products", async (req, res) => {
 app.get("/api/products/:id", async (req, res) => {
   //URL에서 ID가져오기
   const { id } = req.params;
-  //ObjectId 형식검사
-  if (!mongoose.isObjectIdOrHexString(id)) {
+  //UUID 형식검사
+  if (!isUuid(id)) {
     return res.status(400).json({
       message: "올바르지 않은 상품 ID입니다.",
     });
   }
 
   try {
-    const product = await Product.findById(id);
+    const product = await prisma.product.findUnique({
+      where: { id },
+      select: productSelect,
+    });
     //해당 상품이 없는 경우
     if (!product) {
       return res.status(404).json({
         message: "상품을 찾을 수 없습니다.",
       });
     }
-    //상세 조회 응답 데이터 구성
-    const productDetail = {
-      id: product.id,
-      name: product.name,
-      description: product.description,
-      price: product.price,
-      tags: product.tags,
-      createdAt: product.createdAt,
-    };
-    return res.status(200).json(productDetail);
+    return res.status(200).json(product);
   } catch (error) {
     console.error("상품 상세 조회 실패", error);
     return res.status(500).json({
@@ -134,34 +143,28 @@ app.get("/api/products", async (req, res) => {
     });
   }
   //검색조건 만들기
-  const filter = {};
-  if (keyword.trim()) {
-    const escapedKeyword = keyword
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-    filter.$or = [
-      { name: { $regex: escapedKeyword, $options: "i" } },
-      { description: { $regex: escapedKeyword, $options: "i" } },
+  const where = {};
+  const trimmedKeyword = keyword.trim();
+  if (trimmedKeyword) {
+    where.OR = [
+      { name: { contains: trimmedKeyword, mode: "insensitive" } },
+      { description: { contains: trimmedKeyword, mode: "insensitive" } },
     ];
   }
-  //MongoDB 작업 및 오류 처리
+  //DB 작업 및 오류 처리
   try {
-    //검색, 최신순 정렬, 페이지네이션
-    const products = await Product.find(filter)
-      .sort({ createdAt: -1, _id: -1 })
-      .skip(skip)
-      .limit(pageSize);
-    //검색 결과 전체 상품 개수
-    const totalCount = await Product.countDocuments(filter);
-
-    //목록 조회에 필요한 필드만 선택
-    const list = products.map((product) => ({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      createdAt: product.createdAt,
-    }));
+    //검색, 최신순 정렬, 페이지네이션 + 검색 결과 전체 상품 개수
+    const [list, totalCount] = await prisma.$transaction([
+      prisma.product.findMany({
+        where,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip,
+        take: pageSize,
+        //목록 조회에 필요한 필드만 선택
+        select: { id: true, name: true, price: true, createdAt: true },
+      }),
+      prisma.product.count({ where }),
+    ]);
     return res.status(200).json({
       list,
       totalCount,
@@ -179,8 +182,8 @@ app.patch("/api/products/:id", async (req, res) => {
   //URL에서 상품 ID 가져오기
   const { id } = req.params;
 
-  //ObjectId 형식검사
-  if (!mongoose.isObjectIdOrHexString(id)) {
+  //UUID 형식검사
+  if (!isUuid(id)) {
     return res.status(400).json({
       message: "올바르지 않은 상품 ID입니다.",
     });
@@ -191,10 +194,11 @@ app.patch("/api/products/:id", async (req, res) => {
   const updateData = {};
 
   if (name !== undefined) {
-    updateData.name = name;
+    updateData.name = typeof name === "string" ? name.trim() : name;
   }
   if (description !== undefined) {
-    updateData.description = description;
+    updateData.description =
+      typeof description === "string" ? description.trim() : description;
   }
   if (price !== undefined) {
     updateData.price = price;
@@ -214,7 +218,7 @@ app.patch("/api/products/:id", async (req, res) => {
     (description !== undefined &&
       (typeof description !== "string" || !description.trim())) ||
     (price !== undefined &&
-      (typeof price !== "number" || !Number.isFinite(price) || price < 0)) ||
+      (!Number.isInteger(price) || price < 0)) ||
     (tags !== undefined &&
       (!Array.isArray(tags) || !tags.every((tag) => typeof tag === "string")))
   ) {
@@ -222,25 +226,22 @@ app.patch("/api/products/:id", async (req, res) => {
       message: "올바른 상품 정보를 입력해 주세요.",
     });
   }
-  //MongoDB 상품 수정하기
+  //상품 수정하기
   try {
-    const updatedProduct = await Product.findByIdAndUpdate(
-      id,
-      { $set: updateData },
-      {
-        new: true,
-        runValidators: true,
-      },
-    );
+    const updatedProduct = await prisma.product.update({
+      where: { id },
+      data: updateData,
+      select: productSelect,
+    });
+    //수정 성공
+    return res.status(200).json(updatedProduct);
+  } catch (error) {
     //상품을 찾을 수 없는 경우
-    if (!updatedProduct) {
+    if (error.code === "P2025") {
       return res.status(404).json({
         message: "상품을 찾을 수 없습니다.",
       });
     }
-    //수정 성공
-    return res.status(200).json(updatedProduct);
-  } catch (error) {
     console.error("상품 수정 실패:", error);
 
     return res.status(500).json({
@@ -252,24 +253,24 @@ app.patch("/api/products/:id", async (req, res) => {
 //DELETE
 app.delete("/api/products/:id", async (req, res) => {
   const { id } = req.params;
-  //ObjectId 형식검사
-  if (!mongoose.isObjectIdOrHexString(id)) {
+  //UUID 형식검사
+  if (!isUuid(id)) {
     return res.status(400).json({
       message: "올바르지 않은 상품 ID입니다.",
     });
   }
   try {
-    //3.MongoDB에서 상품 삭제
-    const deletedProduct = await Product.findByIdAndDelete(id);
-    //4.상품이 없는 경우
-    if (!deletedProduct) {
+    //상품 삭제
+    await prisma.product.delete({ where: { id } });
+    //삭제성공
+    return res.status(204).send();
+  } catch (error) {
+    //상품이 없는 경우
+    if (error.code === "P2025") {
       return res.status(404).json({
         message: "상품을 찾을 수 없습니다.",
       });
     }
-    //5.삭제성공
-    return res.status(204).send();
-  } catch (error) {
     console.error("상품 삭제 실패", error);
 
     return res.status(500).json({
@@ -278,10 +279,11 @@ app.delete("/api/products/:id", async (req, res) => {
   }
 });
 
-//MongoDB 연결 후 Express 서버 실행
+//PostgreSQL 연결 후 Express 서버 실행
 async function startServer() {
   try {
-    await dbConnect();
+    await prisma.$connect();
+    console.log("PostgreSQL connected");
 
     app.listen(port, () => {
       console.log(`Listening on http://localhost:${port}`);
