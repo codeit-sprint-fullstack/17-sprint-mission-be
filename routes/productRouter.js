@@ -22,4 +22,9 @@ productRouter
   .get(commentController.getProductCommentList) // 상품 댓글 목록 조회
   .post(commentController.createProductComment); // 상품 댓글 등록
 
+productRouter
+  .route("/:productId/comments/:commentId")
+  .patch(commentController.updateProductComment) // 상품 댓글 수정
+  .delete(commentController.deleteProductComment); // 상품 댓글 삭제
+
 export default productRouter;

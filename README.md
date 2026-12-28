@@ -14,16 +14,16 @@ cp .env.example .env
 
 1. PostgreSQL에 `panda_market` DB를 만듭니다 (`CREATE DATABASE panda_market;`).
 2. `.env`의 `DATABASE_URL`에 접속 주소를 넣습니다.
-3. `sql/01_panda_market_ddl.sql`을 `panda_market` DB에서 실행해 테이블을 만듭니다 (DataGrip 등).
-4. 아래 명령어로 Prisma Client 생성, 예시 데이터 입력, 서버 실행 순서로 진행합니다.
+3. 아래 명령어로 테이블 생성, Prisma Client 생성, 예시 데이터 입력, 서버 실행 순서로 진행합니다. 첫 줄은 DataGrip에서 SQL 파일을 직접 실행하는 것과 같습니다.
 
 ```bash
+npx prisma db execute --file sql/01_panda_market_ddl.sql
 npm run generate
 npm run seed
 npm run dev
 ```
 
-터미널에 `서버 실행 중: http://localhost:3000`이 나오면 접속합니다.
+터미널에 `서버 실행 중: http://localhost:4000`이 나오면 접속합니다.
 
 | 명령어             | 하는 일                                            |
 | ------------------ | -------------------------------------------------- |
@@ -73,14 +73,23 @@ npm run dev
 **댓글**
 
 - [x] 댓글 등록 API (`content` 입력, 중고마켓·자유게시판 API 따로)
-- [x] 댓글 수정(`PATCH`)·삭제 API
+- [x] 댓글 수정(`PATCH`)·삭제 API (중고마켓·자유게시판 API 따로)
 - [x] 댓글 목록 조회 API (`id`, `content`, `createdAt` 조회)
   - cursor 방식 페이지네이션 (`cursor`, `limit`)
   - 중고마켓·자유게시판 API 따로
 
+## 멘토님 피드백 반영 (미션 6)
+
+미션 6 [백엔드 PR #23](https://github.com/codeit-sprint-fullstack/17-sprint-mission-be/pull/23)에서 멘토님께서 남겨 주신 리뷰를 반영했습니다.
+
+| 피드백                                    | 반영 내용                                                                                                     |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 수정할 값이 없는 `PATCH` 요청은 400으로   | `structs/common.js`의 `createPatchStruct`로 값이 1개 이상인지 검사 (상품·게시글 공통)                         |
+| 상품 댓글과 게시글 댓글은 테이블을 나누기 | `comments` → `product_comments`, `article_comments`로 분리하고, 댓글 수정·삭제 주소도 상품·게시글 아래로 변경 |
+
 ## 멘토님 피드백 반영 (미션 5)
 
-미션 5 [백엔드 PR #5](https://github.com/codeit-sprint-fullstack/17-sprint-mission-be/pull/5)와 [프론트엔드 PR #66](https://github.com/codeit-sprint-fullstack/17-sprint-mission-fe/pull/66)에서 받은 리뷰 중 백엔드 내용을 반영했습니다.
+미션 5 [백엔드 PR #5](https://github.com/codeit-sprint-fullstack/17-sprint-mission-be/pull/5)와 [프론트엔드 PR #66](https://github.com/codeit-sprint-fullstack/17-sprint-mission-fe/pull/66)에서 멘토님께서 남겨 주신 리뷰 중 백엔드 내용을 반영했습니다.
 
 | 피드백                                   | 반영 내용                                                                                                            |
 | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
@@ -100,24 +109,22 @@ products (상품)                 articles (게시글)
 ├─ description VARCHAR(100)     ├─ content     TEXT
 ├─ price       INTEGER ≥ 0      ├─ created_at
 ├─ tags        VARCHAR(5)[]     └─ updated_at
-├─ created_at       │
-└─ updated_at       │
-        │ 1         │ 1
-        │           │
-        │ N         │ N
-        comments (댓글)
-        ├─ id          PK
-        ├─ content     TEXT
-        ├─ product_id  FK → products (ON DELETE CASCADE)
-        ├─ article_id  FK → articles (ON DELETE CASCADE)
-        ├─ created_at
-        └─ updated_at
-        CHECK : product_id, article_id 중 하나만 값이 있음
+├─ created_at                           │ 1
+└─ updated_at                           │
+        │ 1                             │
+        │                               │
+        │ N                             │ N
+product_comments (상품 댓글)    article_comments (게시글 댓글)
+├─ id          PK               ├─ id          PK
+├─ content     TEXT             ├─ content     TEXT
+├─ product_id  FK → products    ├─ article_id  FK → articles
+├─ created_at                   ├─ created_at
+└─ updated_at                   └─ updated_at
 ```
 
-- **댓글은 테이블 하나:** 상품 댓글과 게시글 댓글은 내용이 같아서 한 테이블에 두고, `CHECK`로 부모가 정확히 하나만 있도록 DB가 직접 막습니다. 코드에 실수가 있어도 부모가 없거나 둘인 댓글은 저장되지 않습니다.
+- **댓글은 테이블 둘:** 상품 댓글과 게시글 댓글을 나눠서 `product_id`, `article_id`를 필수(`NOT NULL`)로 두었습니다. 한 테이블일 때 필요했던 빈 외래키 칸과 "둘 중 하나만" `CHECK` 규칙이 없어지고, 부모가 없는 댓글은 DB가 저장하지 않습니다.
 - **`ON DELETE CASCADE`:** 상품·게시글을 삭제하면 달린 댓글을 DB가 함께 삭제합니다. 서비스에서 댓글을 먼저 지우는 코드를 따로 두지 않아서, 빠뜨려서 생기는 남은 댓글이 없습니다.
-- **인덱스:** 목록 정렬 순서(`created_at, id`)와 댓글 커서 조회 순서(`product_id, id` / `article_id, id`)에 맞춰 만들었습니다.
+- **인덱스:** 목록 정렬 순서(`created_at, id`)와 댓글 커서 조회 순서(`product_id, id`와 `article_id, id`)에 맞춰 만들었습니다.
 - **스키마 이름:** DB는 `snake_case`, 코드는 `camelCase`로 쓰고 `@map`·`@@map`으로 연결했습니다. `updatedAt`은 `@updatedAt`으로 수정할 때마다 자동 입력됩니다.
 
 ## 폴더 구조
@@ -142,9 +149,8 @@ products (상품)                 articles (게시글)
 │  ├─ commentRepository.js
 │  └─ productRepository.js
 ├─ routes                   # 주소 → controller 연결
-│  ├─ articleRouter.js      # /articles, /articles/:articleId/comments
-│  ├─ commentRouter.js      # /comments/:commentId
-│  └─ productRouter.js      # /products, /products/:productId/comments
+│  ├─ articleRouter.js      # /articles, /articles/:articleId/comments/:commentId
+│  └─ productRouter.js      # /products, /products/:productId/comments/:commentId
 ├─ services                 # 비즈니스 로직 (페이지·커서 계산, 없는 데이터 404)
 │  ├─ articleService.js
 │  ├─ commentService.js
@@ -154,7 +160,7 @@ products (상품)                 articles (게시글)
 ├─ structs
 │  ├─ article.js            # 게시글 생성·수정 값 검사
 │  ├─ comment.js            # 댓글 생성·수정 값 검사
-│  ├─ common.js             # id, offset·cursor 목록 쿼리 검사 (공통)
+│  ├─ common.js             # id, offset·cursor 목록 쿼리, 수정 값 검사 (공통)
 │  └─ product.js            # 상품 생성·수정 값 검사
 ├─ utils
 │  └─ prismaQuery.js        # 정렬 기준, 검색 조건 (공통)
@@ -197,14 +203,19 @@ products (상품)                 articles (게시글)
 
 ### 댓글
 
-| 메서드   | 주소                            | 하는 일               | 성공 응답                  |
-| -------- | ------------------------------- | --------------------- | -------------------------- |
-| `GET`    | `/products/:productId/comments` | 상품 댓글 목록 조회   | 200 `{ list, nextCursor }` |
-| `POST`   | `/products/:productId/comments` | 상품 댓글 등록        | 201 등록된 댓글            |
-| `GET`    | `/articles/:articleId/comments` | 게시글 댓글 목록 조회 | 200 `{ list, nextCursor }` |
-| `POST`   | `/articles/:articleId/comments` | 게시글 댓글 등록      | 201 등록된 댓글            |
-| `PATCH`  | `/comments/:commentId`          | 댓글 수정             | 200 수정된 댓글            |
-| `DELETE` | `/comments/:commentId`          | 댓글 삭제             | 204 (본문 없음)            |
+| 메서드   | 주소                                       | 하는 일               | 성공 응답                  |
+| -------- | ------------------------------------------ | --------------------- | -------------------------- |
+| `GET`    | `/products/:productId/comments`            | 상품 댓글 목록 조회   | 200 `{ list, nextCursor }` |
+| `POST`   | `/products/:productId/comments`            | 상품 댓글 등록        | 201 등록된 댓글            |
+| `PATCH`  | `/products/:productId/comments/:commentId` | 상품 댓글 수정        | 200 수정된 댓글            |
+| `DELETE` | `/products/:productId/comments/:commentId` | 상품 댓글 삭제        | 204 (본문 없음)            |
+| `GET`    | `/articles/:articleId/comments`            | 게시글 댓글 목록 조회 | 200 `{ list, nextCursor }` |
+| `POST`   | `/articles/:articleId/comments`            | 게시글 댓글 등록      | 201 등록된 댓글            |
+| `PATCH`  | `/articles/:articleId/comments/:commentId` | 게시글 댓글 수정      | 200 수정된 댓글            |
+| `DELETE` | `/articles/:articleId/comments/:commentId` | 게시글 댓글 삭제      | 204 (본문 없음)            |
+
+- 상품 댓글과 게시글 댓글은 번호가 따로 매겨져서, 수정·삭제 주소에 상품·게시글 번호도 함께 넣습니다.
+- 다른 상품·게시글에 달린 댓글 번호를 보내면 404 에러를 응답합니다.
 
 ### 목록 조회 쿼리 (상품·게시글, offset 방식)
 
@@ -286,20 +297,20 @@ GET /products/1/comments?limit=2&cursor=2
 | 댓글   | `content`     | 1자 이상 문자열            | 필수                  | 필수 |
 
 - 글자 수는 앞뒤 공백을 지운 뒤 셉니다 (공백만 보내면 400).
-- 수정은 보낸 필드만 바뀝니다.
+- 수정은 보낸 필드만 바뀝니다. 바꿀 필드를 하나도 보내지 않으면 400 에러를 응답합니다.
 - 위 표에 없는 필드를 보내면 400 에러를 응답합니다.
 
 ### 에러 응답
 
 에러는 모두 `{ "message": "에러 내용" }` 형태의 JSON으로 응답합니다.
 
-| 상태 코드 | 언제                                                                          |
-| --------- | ----------------------------------------------------------------------------- |
-| 400       | 요청 값 형식이 틀림, 잘못된 id·쿼리 형식, 잘못된 JSON, DB에 저장할 수 없는 값 |
-| 404       | 상품·게시글·댓글이 없음, 없는 주소                                            |
-| 413       | 요청 body가 너무 큼 (100kb 초과)                                              |
-| 415       | 지원하지 않는 문자 인코딩                                                     |
-| 500       | 그 밖의 서버 오류                                                             |
+| 상태 코드 | 언제                                                                                            |
+| --------- | ----------------------------------------------------------------------------------------------- |
+| 400       | 요청 값 형식이 틀림, 수정할 값이 없음, 잘못된 id·쿼리 형식, 잘못된 JSON, DB에 저장할 수 없는 값 |
+| 404       | 상품·게시글·댓글이 없음, 없는 주소                                                              |
+| 413       | 요청 body가 너무 큼 (100kb 초과)                                                                |
+| 415       | 지원하지 않는 문자 인코딩                                                                       |
+| 500       | 그 밖의 서버 오류                                                                               |
 
 ## 이번 범위에 포함하지 않은 것
 

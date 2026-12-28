@@ -22,4 +22,9 @@ articleRouter
   .get(commentController.getArticleCommentList) // 게시글 댓글 목록 조회
   .post(commentController.createArticleComment); // 게시글 댓글 등록
 
+articleRouter
+  .route("/:articleId/comments/:commentId")
+  .patch(commentController.updateArticleComment) // 게시글 댓글 수정
+  .delete(commentController.deleteArticleComment); // 게시글 댓글 삭제
+
 export default articleRouter;

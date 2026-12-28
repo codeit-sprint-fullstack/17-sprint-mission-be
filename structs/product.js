@@ -3,12 +3,11 @@ import {
   integer,
   object,
   optional,
-  partial,
   size,
   string,
   trimmed,
 } from "superstruct";
-import { MAX_INTEGER } from "./common.js";
+import { createPatchStruct, MAX_INTEGER } from "./common.js";
 
 // 상품 생성 값 검사 (프론트 유효성 검사 규칙과 동일, 앞뒤 공백은 지우고 검사)
 export const CreateProduct = object({
@@ -18,5 +17,5 @@ export const CreateProduct = object({
   tags: optional(array(size(trimmed(string()), 1, 5))),
 });
 
-// 상품 수정 값 검사 (보낸 필드만 같은 규칙으로)
-export const PatchProduct = partial(CreateProduct);
+// 상품 수정 값 검사 (보낸 필드만 같은 규칙으로, 빈 요청은 400)
+export const PatchProduct = createPatchStruct("PatchProduct", CreateProduct);

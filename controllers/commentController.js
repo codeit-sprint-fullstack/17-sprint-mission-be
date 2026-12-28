@@ -22,7 +22,28 @@ export async function createProductComment(req, res) {
   res.status(201).json(comment);
 }
 
-// 3. 게시글 댓글 목록 조회 (GET /articles/{articleId}/comments)
+// 3. 상품 댓글 수정 (PATCH /products/{productId}/comments/{commentId})
+export async function updateProductComment(req, res) {
+  const productId = create(req.params.productId, Id);
+  const commentId = create(req.params.commentId, Id);
+  const data = create(req.body, PatchComment);
+  const comment = await commentService.updateProductComment(
+    productId,
+    commentId,
+    data,
+  );
+  res.json(comment);
+}
+
+// 4. 상품 댓글 삭제 (DELETE /products/{productId}/comments/{commentId})
+export async function deleteProductComment(req, res) {
+  const productId = create(req.params.productId, Id);
+  const commentId = create(req.params.commentId, Id);
+  await commentService.deleteProductComment(productId, commentId);
+  res.sendStatus(204);
+}
+
+// 5. 게시글 댓글 목록 조회 (GET /articles/{articleId}/comments)
 export async function getArticleCommentList(req, res) {
   const articleId = create(req.params.articleId, Id);
   const query = create(req.query, CursorQuery);
@@ -30,7 +51,7 @@ export async function getArticleCommentList(req, res) {
   res.json(result);
 }
 
-// 4. 게시글 댓글 등록 (POST /articles/{articleId}/comments)
+// 6. 게시글 댓글 등록 (POST /articles/{articleId}/comments)
 export async function createArticleComment(req, res) {
   const articleId = create(req.params.articleId, Id);
   const data = create(req.body, CreateComment);
@@ -38,17 +59,23 @@ export async function createArticleComment(req, res) {
   res.status(201).json(comment);
 }
 
-// 5. 댓글 수정 (PATCH /comments/{commentId})
-export async function updateComment(req, res) {
+// 7. 게시글 댓글 수정 (PATCH /articles/{articleId}/comments/{commentId})
+export async function updateArticleComment(req, res) {
+  const articleId = create(req.params.articleId, Id);
   const commentId = create(req.params.commentId, Id);
   const data = create(req.body, PatchComment);
-  const comment = await commentService.updateComment(commentId, data);
+  const comment = await commentService.updateArticleComment(
+    articleId,
+    commentId,
+    data,
+  );
   res.json(comment);
 }
 
-// 6. 댓글 삭제 (DELETE /comments/{commentId})
-export async function deleteComment(req, res) {
+// 8. 게시글 댓글 삭제 (DELETE /articles/{articleId}/comments/{commentId})
+export async function deleteArticleComment(req, res) {
+  const articleId = create(req.params.articleId, Id);
   const commentId = create(req.params.commentId, Id);
-  await commentService.deleteComment(commentId);
+  await commentService.deleteArticleComment(articleId, commentId);
   res.sendStatus(204);
 }

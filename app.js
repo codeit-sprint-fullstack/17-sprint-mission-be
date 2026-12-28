@@ -4,7 +4,6 @@ import cors from "cors";
 import NotFoundError from "./exceptions/NotFoundError.js";
 import errorHandler from "./middlewares/errorHandler.js";
 import articleRouter from "./routes/articleRouter.js";
-import commentRouter from "./routes/commentRouter.js";
 import productRouter from "./routes/productRouter.js";
 
 // 꼭 필요한 환경 변수가 없으면 서버를 켜지 않음 (설정을 빠뜨린 채 실행·배포되는 것을 막기 위해)
@@ -30,14 +29,11 @@ app.get("/", (req, res) => {
   res.send("판다마켓 API 서버");
 });
 
-// 상품 API (/products)
+// 상품, 상품 댓글 API (/products)
 app.use("/products", productRouter);
 
-// 게시글 API (/articles)
+// 게시글, 게시글 댓글 API (/articles)
 app.use("/articles", articleRouter);
-
-// 댓글 수정·삭제 API (/comments)
-app.use("/comments", commentRouter);
 
 // 없는 주소 → 404
 app.use((req, res) => {

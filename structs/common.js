@@ -4,7 +4,9 @@ import {
   enums,
   integer,
   optional,
+  partial,
   pattern,
+  refine,
   size,
   string,
   type,
@@ -37,3 +39,12 @@ export const CursorQuery = type({
   cursor: optional(Id),
   limit: defaulted(size(IntegerString, 1, MAX_PAGE_SIZE), 10),
 });
+
+// 수정(PATCH) 값 검사 만들기 (보낸 필드만 생성과 같은 규칙으로, 하나도 없으면 400)
+export function createPatchStruct(name, struct) {
+  return refine(
+    partial(struct),
+    name,
+    (value) => Object.keys(value).length > 0 || "수정할 내용이 없습니다.",
+  );
+}

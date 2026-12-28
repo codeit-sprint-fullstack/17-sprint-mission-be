@@ -1,6 +1,6 @@
 // 시딩용 예시 데이터 (superstruct·DDL 규칙에 맞춘 값)
 // - 상품 : 이름 1~10자, 설명 10~100자, 가격 0 이상 정수, 태그 1~5자
-// - 댓글 : productId, articleId 중 하나만 (시딩 순서대로 id가 1부터 매겨짐)
+// - 댓글 : productId, articleId는 댓글이 달린 상품·게시글 (시딩 순서대로 id가 1부터 매겨짐)
 
 export const PRODUCTS = [
   {
@@ -101,13 +101,16 @@ export const ARTICLES = [
   },
 ];
 
-export const COMMENTS = [
+export const PRODUCT_COMMENTS = [
   { content: "아직 판매 중인가요?", productId: 1 },
   { content: "네고 가능할까요?", productId: 1 },
   { content: "직거래 장소가 어디인가요?", productId: 1 },
   { content: "배터리 상태 궁금해요.", productId: 2 },
   { content: "내일 가지러 가도 될까요?", productId: 3 },
   { content: "나눔 감사합니다!", productId: 9 },
+];
+
+export const ARTICLE_COMMENTS = [
   { content: "저도 처음엔 걱정했는데 금방 익숙해져요.", articleId: 1 },
   { content: "밝은 장소에서 만나는 게 제일 중요해요.", articleId: 1 },
   { content: "좋은 팁 감사합니다.", articleId: 2 },
